@@ -1,0 +1,55 @@
+{
+  "name": "bet-tournament",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Betting tournament: points from bet.settled events (RabbitMQ), leaderboard over PostgreSQL",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:dev": "ts-node src/main.ts",
+    "produce": "node dist/producer/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest --runInBand",
+    "test:unit": "jest --testPathPattern '\\.spec\\.ts$'",
+    "test:int": "jest --runInBand --testPathPattern '\\.(int|e2e)-spec\\.ts$'",
+    "migration:run": "typeorm migration:run -d dist/db/data-source.js",
+    "migration:revert": "typeorm migration:revert -d dist/db/data-source.js",
+    "migration:show": "typeorm migration:show -d dist/db/data-source.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/typeorm": "^11.0.0",
+    "amqplib": "^0.10.4",
+    "pg": "^8.13.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "typeorm": "^0.3.20"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.5",
+    "@types/jest": "^29.5.12",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.10",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.0",
+    "@nestjs/testing": "^11.0.0",
+    "supertest": "^7.0.0",
+    "@types/supertest": "^6.0.2"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/test"
+    ],
+    "testRegex": ".*\\.(spec|int-spec|e2e-spec)\\.ts$",
+    "setupFiles": [
+      "<rootDir>/test/setup.ts"
+    ]
+  }
+}

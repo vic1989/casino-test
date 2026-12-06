@@ -1,0 +1,92 @@
+name: bet-tournament
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://tournament:tournament@postgres:5432/tournament
+  RABBITMQ_URL: amqp://tournament:tournament@rabbitmq:5672
+  CURRENCY_RATES_FILE: /app/config/currency-rates.json
+  LEADERBOARD_SIZE: "100"
+  RABBITMQ_PREFETCH: "20"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tournament
+      POSTGRES_PASSWORD: tournament
+      POSTGRES_DB: tournament
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tournament -d tournament"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: tournament
+      RABBITMQ_DEFAULT_PASS: tournament
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_UI_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      target: runtime
+    environment:
+      <<: *app-env
+      PORT: "3000"
+    volumes:
+      # rates change without a rebuild: edit the file, then `docker compose restart app`
+      - ./config/currency-rates.json:/app/config/currency-rates.json:ro
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Test producer: docker compose run --rm producer random --verify-url http://app:3000
+  producer:
+    build:
+      context: .
+      target: runtime
+    profiles: ["tools"]
+    entrypoint: ["node", "dist/producer/cli.js"]
+    environment: *app-env
+    volumes:
+      - ./config/currency-rates.json:/app/config/currency-rates.json:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # Tests (unit + integration on Postgres/RabbitMQ): docker compose --profile test run --rm tests
+  tests:
+    build:
+      context: .
+      target: dev
+    profiles: ["test"]
+    command: ["npm", "test"]
+    environment:
+      TEST_DATABASE_URL: postgres://tournament:tournament@postgres:5432/tournament_test
+      TEST_RABBITMQ_URL: amqp://tournament:tournament@rabbitmq:5672
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  pgdata:
